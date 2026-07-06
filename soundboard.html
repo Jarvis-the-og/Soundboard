@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>soundboard.sh</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap');
+
+  :root{
+    --bg:#0a0d12;
+    --panel:#12161d;
+    --panel2:#171c25;
+    --border:#232a33;
+    --border2:#2e3742;
+    --text:#d7dee4;
+    --muted:#5b6472;
+    --green:#6fe07a;
+    --green-dim:#2c4a30;
+    --amber:#f5a742;
+    --amber-dim:#4a3a1f;
+    --cyan:#57c7d4;
+    --red:#e8626a;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:'JetBrains Mono', monospace;
+    display:flex;
+    justify-content:center;
+    padding:32px 16px;
+    min-height:100vh;
+  }
+  .window{
+    width:100%;
+    max-width:720px;
+    background:var(--panel);
+    border:1px solid var(--border2);
+    border-radius:10px;
+    overflow:hidden;
+    box-shadow:0 0 0 1px rgba(0,0,0,.4);
+  }
+  .titlebar{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    padding:10px 14px;
+    background:var(--panel2);
+    border-bottom:1px solid var(--border);
+  }
+  .dot{width:11px;height:11px;border-radius:50%;}
+  .dot.r{background:#5a4142;}
+  .dot.y{background:#5a5238;}
+  .dot.g{background:#3a5a40;}
+  .titlebar span{
+    margin-left:8px;
+    font-size:12px;
+    color:var(--muted);
+    letter-spacing:.5px;
+  }
+  .content{padding:20px;}
+  h1{
+    font-size:14px;
+    font-weight:700;
+    letter-spacing:1px;
+    color:var(--green);
+    margin:0 0 2px;
+  }
+  .sub{
+    font-size:11px;
+    color:var(--muted);
+    margin:0 0 18px;
+  }
+  .controls{
+    display:flex;
+    align-items:center;
+    gap:16px;
+    padding:12px 14px;
+    background:var(--bg);
+    border:1px solid var(--border);
+    border-radius:6px;
+    margin-bottom:18px;
+  }
+  .vol-label{
+    font-size:11px;
+    color:var(--muted);
+    letter-spacing:.5px;
+    white-space:nowrap;
+  }
+  input[type=range]{
+    -webkit-appearance:none;
+    flex:1;
+    height:4px;
+    background:var(--border2);
+    border-radius:2px;
+    outline:none;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;
+    width:14px;height:14px;
+    border-radius:50%;
+    background:var(--green);
+    cursor:pointer;
+    border:2px solid #0a0d12;
+    box-shadow:0 0 0 1px var(--green);
+  }
+  input[type=range]::-moz-range-thumb{
+    width:14px;height:14px;
+    border-radius:50%;
+    background:var(--green);
+    cursor:pointer;
+    border:2px solid #0a0d12;
+  }
+  #volOut{
+    font-size:11px;
+    color:var(--text);
+    width:34px;
+    text-align:right;
+  }
+  #stopAll{
+    font-family:inherit;
+    font-size:11px;
+    font-weight:700;
+    letter-spacing:.5px;
+    color:var(--red);
+    background:transparent;
+    border:1px solid #5a3236;
+    border-radius:5px;
+    padding:8px 12px;
+    cursor:pointer;
+    white-space:nowrap;
+  }
+  #stopAll:hover{
+    background:rgba(232,98,106,.08);
+  }
+  #stopAll:active{
+    transform:translateY(1px);
+  }
+  .grid{
+    display:grid;
+    grid-template-columns:repeat(4, 1fr);
+    gap:10px;
+    margin-bottom:18px;
+  }
+  .pad{
+    position:relative;
+    background:var(--panel2);
+    border:1px solid var(--border2);
+    border-radius:6px;
+    padding:12px 8px 10px;
+    cursor:pointer;
+    text-align:left;
+    font-family:inherit;
+    color:var(--text);
+    box-shadow:0 2px 0 var(--border);
+    transition:transform .04s ease, box-shadow .04s ease, border-color .1s ease;
+    user-select:none;
+  }
+  .pad:hover{
+    border-color:var(--border2);
+    background:#1a2029;
+  }
+  .pad:active, .pad.hit{
+    transform:translateY(2px);
+    box-shadow:0 0 0 var(--border);
+    border-color:var(--green);
+  }
+  .pad .key{
+    display:inline-block;
+    font-size:10px;
+    color:var(--bg);
+    background:var(--muted);
+    border-radius:3px;
+    padding:1px 5px;
+    margin-bottom:8px;
+    font-weight:700;
+  }
+  .pad.hit .key{
+    background:var(--green);
+  }
+  .pad .name{
+    display:block;
+    font-size:12px;
+    font-weight:500;
+    letter-spacing:.3px;
+  }
+  .pad .idx{
+    position:absolute;
+    top:8px;
+    right:9px;
+    font-size:9px;
+    color:var(--muted);
+  }
+  .scope-wrap{
+    background:var(--bg);
+    border:1px solid var(--border);
+    border-radius:6px;
+    padding:8px;
+    margin-bottom:14px;
+  }
+  canvas{
+    display:block;
+    width:100%;
+    height:60px;
+  }
+  .log{
+    background:var(--bg);
+    border:1px solid var(--border);
+    border-radius:6px;
+    padding:10px 12px;
+    height:110px;
+    overflow-y:auto;
+    font-size:11px;
+    line-height:1.6;
+    color:var(--muted);
+  }
+  .log .line{color:var(--text);}
+  .log .line .tag{color:var(--cyan);}
+  .log::-webkit-scrollbar{width:6px;}
+  .log::-webkit-scrollbar-thumb{background:var(--border2); border-radius:3px;}
+</style>
+</head>
+<body>
+
+<div class="window">
+  <div class="titlebar">
+    <div class="dot r"></div><div class="dot y"></div><div class="dot g"></div>
+    <span>soundboard.sh — 12 channels</span>
+  </div>
+  <div class="content">
+    <h1>&gt; SOUNDBOARD</h1>
+    <p class="sub">synthesized in-browser via Web Audio · no audio files loaded</p>
+
+    <div class="controls">
+      <span class="vol-label">VOL</span>
+      <input type="range" id="volume" min="0" max="100" value="70" step="1">
+      <span id="volOut">70%</span>
+      <button id="stopAll">■ STOP ALL</button>
+    </div>
+
+    <div class="grid" id="grid"></div>
+
+    <div class="scope-wrap">
+      <canvas id="scope"></canvas>
+    </div>
+
+    <div class="log" id="log">
+      <div class="line"><span class="tag">&gt;</span> ready. click a pad or press its key.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+const ctx = new AudioCtx();
+
+const masterGain = ctx.createGain();
+masterGain.gain.value = 0.7;
+
+const analyser = ctx.createAnalyser();
+analyser.fftSize = 1024;
+
+masterGain.connect(analyser);
+analyser.connect(ctx.destination);
+
+let activeNodes = [];
+function track(node){
+  activeNodes.push(node);
+  return node;
+}
+function stopAll(){
+  activeNodes.forEach(n=>{
+    try{ n.stop(0); }catch(e){}
+  });
+  activeNodes = [];
+  logLine('STOP', 'all channels killed');
+}
+
+function noiseBuffer(duration){
+  const size = ctx.sampleRate * duration;
+  const buffer = ctx.createBuffer(1, size, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for(let i=0;i<size;i++) data[i] = Math.random()*2-1;
+  return buffer;
+}
+
+function envGain(gainNode, t0, attack, peak, decay, sustain){
+  const g = gainNode.gain;
+  g.cancelScheduledValues(t0);
+  g.setValueAtTime(0.0001, t0);
+  g.exponentialRampToValueAtTime(peak, t0+attack);
+  g.exponentialRampToValueAtTime(Math.max(sustain,0.0001), t0+attack+decay);
+}
+
+const sounds = {
+  kick(){
+    const t0 = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type='sine';
+    osc.frequency.setValueAtTime(150, t0);
+    osc.frequency.exponentialRampToValueAtTime(40, t0+0.15);
+    g.gain.setValueAtTime(1, t0);
+    g.gain.exponentialRampToValueAtTime(0.001, t0+0.35);
+    osc.connect(g); g.connect(masterGain);
+    osc.start(t0); osc.stop(t0+0.4);
+    track(osc);
+  },
+  snare(){
+    const t0 = ctx.currentTime;
+    const noise = ctx.createBufferSource();
+    noise.buffer = noiseBuffer(0.2);
+    const bp = ctx.createBiquadFilter();
+    bp.type='bandpass'; bp.frequency.value=1800;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(1, t0);
+    g.gain.exponentialRampToValueAtTime(0.001, t0+0.18);
+    noise.connect(bp); bp.connect(g); g.connect(masterGain);
+
+    const osc = ctx.createOscillator();
+    const g2 = ctx.createGain();
+    osc.type='triangle'; osc.frequency.value=180;
+    g2.gain.setValueAtTime(0.6, t0);
+    g2.gain.exponentialRampToValueAtTime(0.001, t0+0.12);
+    osc.connect(g2); g2.connect(masterGain);
+
+    noise.start(t0); noise.stop(t0+0.2);
+    osc.start(t0); osc.stop(t0+0.12);
+    track(noise); track(osc);
+  },
+  hihat(){
+    const t0 = ctx.currentTime;
+    const noise = ctx.createBufferSource();
+    noise.buffer = noiseBuffer(0.08);
+    const hp = ctx.createBiquadFilter();
+    hp.type='highpass'; hp.frequency.value=7000;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.7, t0);
+    g.gain.exponentialRampToValueAtTime(0.001, t0+0.06);
+    noise.connect(hp); hp.connect(g); g.connect(masterGain);
+    noise.start(t0); noise.stop(t0+0.08);
+    track(noise);
+  },
+  clap(){
+    const t0 = ctx.currentTime;
+    [0,0.02,0.04].forEach(off=>{
+      const noise = ctx.createBufferSource();
+      noise.buffer = noiseBuffer(0.12);
+      const bp = ctx.createBiquadFilter();
+      bp.type='bandpass'; bp.frequency.value=1200;
+      const g = ctx.createGain();
+      const t = t0+off;
+      g.gain.setValueAtTime(0.8, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t+0.1);
+      noise.connect(bp); bp.connect(g); g.connect(masterGain);
+      noise.start(t); noise.stop(t+0.12);
+      track(noise);
+    });
+  },
+  tom(){
+    const t0 = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type='sine';
+    osc.frequency.setValueAtTime(200, t0);
+    osc.frequency.exponentialRampToValueAtTime(80, t0+0.3);
+    g.gain.setValueAtTime(1, t0);
+    g.gain.exponentialRampToValueAtTime(0.001, t0+0.45);
+    osc.connect(g); g.connect(masterGain);
+    osc.start(t0); osc.stop(t0+0.5);
+    track(osc);
+  },
+  cowbell(){
+    const t0 = ctx.currentTime;
+    [540,800].forEach(freq=>{
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type='square'; osc.frequency.value=freq;
+      g.gain.setValueAtTime(0.35, t0);
+      g.gain.exponentialRampToValueAtTime(0.001, t0+0.25);
+      osc.connect(g); g.connect(masterGain);
+      osc.start(t0); osc.stop(t0+0.25);
+      track(osc);
+    });
+  },
+  beep(){
+    const t0 = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type='sine'; osc.frequency.value=880;
+    g.gain.setValueAtTime(0.6, t0);
+    g.gain.exponentialRampToValueAtTime(0.001, t0+0.15);
+    osc.connect(g); g.connect(masterGain);
+    osc.start(t0); osc.stop(t0+0.15);
+    track(osc);
+  },
+  blip(){
+    const t0 = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type='triangle';
+    osc.frequency.setValueAtTime(200, t0);
+    osc.frequency.exponentialRampToValueAtTime(1000, t0+0.1);
+    g.gain.setValueAtTime(0.6, t0);
+    g.gain.exponentialRampToValueAtTime(0.001, t0+0.12);
+    osc.connect(g); g.connect(masterGain);
+    osc.start(t0); osc.stop(t0+0.12);
+    track(osc);
+  },
+  laser(){
+    const t0 = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type='sawtooth';
+    osc.frequency.setValueAtTime(1400, t0);
+    osc.frequency.exponentialRampToValueAtTime(80, t0+0.25);
+    g.gain.setValueAtTime(0.5, t0);
+    g.gain.exponentialRampToValueAtTime(0.001, t0+0.25);
+    osc.connect(g); g.connect(masterGain);
+    osc.start(t0); osc.stop(t0+0.25);
+    track(osc);
+  },
+  alarm(){
+    const t0 = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type='square';
+    g.gain.setValueAtTime(0.4, t0);
+    for(let i=0;i<4;i++){
+      const t = t0 + i*0.15;
+      osc.frequency.setValueAtTime(i%2===0?880:660, t);
+    }
+    g.gain.setValueAtTime(0.4, t0);
+    g.gain.setValueAtTime(0.4, t0+0.55);
+    g.gain.exponentialRampToValueAtTime(0.001, t0+0.62);
+    osc.connect(g); g.connect(masterGain);
+    osc.start(t0); osc.stop(t0+0.62);
+    track(osc);
+  },
+  coin(){
+    const t0 = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type='square';
+    osc.frequency.setValueAtTime(988, t0);
+    osc.frequency.setValueAtTime(1319, t0+0.08);
+    g.gain.setValueAtTime(0.5, t0);
+    g.gain.exponentialRampToValueAtTime(0.001, t0+0.35);
+    osc.connect(g); g.connect(masterGain);
+    osc.start(t0); osc.stop(t0+0.35);
+    track(osc);
+  },
+  explosion(){
+    const t0 = ctx.currentTime;
+    const noise = ctx.createBufferSource();
+    noise.buffer = noiseBuffer(0.6);
+    const lp = ctx.createBiquadFilter();
+    lp.type='lowpass';
+    lp.frequency.setValueAtTime(2500, t0);
+    lp.frequency.exponentialRampToValueAtTime(100, t0+0.6);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(1, t0);
+    g.gain.exponentialRampToValueAtTime(0.001, t0+0.6);
+    noise.connect(lp); lp.connect(g); g.connect(masterGain);
+    noise.start(t0); noise.stop(t0+0.6);
+    track(noise);
+  },
+  siren(){
+    if(sirenNodes.length) return;
+    const t0 = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const lfo = ctx.createOscillator();
+    const lfoGain = ctx.createGain();
+    const g = ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.value = 500;
+    lfo.type = 'sine';
+    lfo.frequency.value = 0.5;
+    lfoGain.gain.value = 300;
+    lfo.connect(lfoGain);
+    lfoGain.connect(osc.frequency);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(0.5, t0+0.3);
+    osc.connect(g); g.connect(masterGain);
+    osc.start(t0);
+    lfo.start(t0);
+    osc.stop(t0 + 3600);
+    lfo.stop(t0 + 3600);
+    sirenNodes = [osc, lfo];
+    track(osc); track(lfo);
+  }
+};
+
+let sirenNodes = [];
+
+const pads = [
+  {id:'kick', name:'Kick', key:'1'},
+  {id:'snare', name:'Snare', key:'2'},
+  {id:'hihat', name:'Hi-hat', key:'3'},
+  {id:'clap', name:'Clap', key:'4'},
+  {id:'tom', name:'Tom', key:'5'},
+  {id:'cowbell', name:'Cowbell', key:'6'},
+  {id:'beep', name:'Beep', key:'7'},
+  {id:'blip', name:'Blip', key:'8'},
+  {id:'laser', name:'Laser', key:'9'},
+  {id:'alarm', name:'Alarm', key:'0'},
+  {id:'coin', name:'Coin', key:'-'},
+  {id:'explosion', name:'Explosion', key:'='}
+];
+
+const grid = document.getElementById('grid');
+const log = document.getElementById('log');
+const keyMap = {};
+
+pads.forEach((p, i)=>{
+  const btn = document.createElement('button');
+  btn.className = 'pad';
+  btn.dataset.id = p.id;
+  btn.innerHTML = `
+    <span class="idx">0x0${i.toString(16).toUpperCase()}</span>
+    <span class="key">${p.key.toUpperCase()}</span>
+    <span class="name">${p.name}</span>
+  `;
+  btn.addEventListener('click', ()=>trigger(p));
+  grid.appendChild(btn);
+  keyMap[p.key] = p;
+});
+
+function trigger(p){
+  if(ctx.state === 'suspended') ctx.resume();
+  sounds[p.id]();
+  const el = grid.querySelector(`[data-id="${p.id}"]`);
+  el.classList.add('hit');
+  setTimeout(()=>el.classList.remove('hit'), 140);
+  logLine(p.name.toUpperCase(), `triggered [key:${p.key}]`);
+}
+
+function logLine(tag, msg){
+  const line = document.createElement('div');
+  line.className = 'line';
+  line.innerHTML = `<span class="tag">&gt;</span> <span class="tag">${tag}</span> ${msg}`;
+  log.appendChild(line);
+  log.scrollTop = log.scrollHeight;
+  while(log.children.length > 40){ log.removeChild(log.firstChild); }
+}
+
+window.addEventListener('keydown', (e)=>{
+  if(e.repeat) return;
+  const k = e.key.toLowerCase();
+  if(keyMap[k]) trigger(keyMap[k]);
+  if(k === 'escape') stopAll();
+});
+
+const volume = document.getElementById('volume');
+const volOut = document.getElementById('volOut');
+volume.addEventListener('input', ()=>{
+  const v = Number(volume.value);
+  masterGain.gain.value = v/100;
+  volOut.textContent = v + '%';
+});
+
+document.getElementById('stopAll').addEventListener('click', stopAll);
+
+const canvas = document.getElementById('scope');
+const ctx2d = canvas.getContext('2d');
+function resizeCanvas(){
+  canvas.width = canvas.clientWidth * devicePixelRatio;
+  canvas.height = canvas.clientHeight * devicePixelRatio;
+}
+resizeCanvas();
+window.addEventListener('resize', resizeCanvas);
+
+const dataArray = new Uint8Array(analyser.fftSize);
+function drawScope(){
+  requestAnimationFrame(drawScope);
+  analyser.getByteTimeDomainData(dataArray);
+  const w = canvas.width, h = canvas.height;
+  ctx2d.clearRect(0,0,w,h);
+  ctx2d.lineWidth = 2 * devicePixelRatio;
+  ctx2d.strokeStyle = '#6fe07a';
+  ctx2d.beginPath();
+  const slice = w / dataArray.length;
+  let x = 0;
+  for(let i=0;i<dataArray.length;i++){
+    const v = dataArray[i] / 128.0;
+    const y = (v * h) / 2;
+    if(i===0) ctx2d.moveTo(x,y); else ctx2d.lineTo(x,y);
+    x += slice;
+  }
+  ctx2d.stroke();
+}
+drawScope();
+</script>
+
+</body>
+</html>
